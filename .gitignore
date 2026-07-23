@@ -1,0 +1,5 @@
+.env
+*.pem
+*.key
+*credentials*.csv
+backup.log

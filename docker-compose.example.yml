@@ -1,0 +1,43 @@
+services:
+  vaultwarden:
+    image: vaultwarden/server:1.36.0
+    container_name: vaultwarden
+    restart: unless-stopped
+    environment:
+      DOMAIN: "https://vault.${DOMAIN_NAME}"
+      ADMIN_TOKEN: "${ADMIN_TOKEN}"        # Argon2 hash — see load-secrets.example.sh
+      SIGNUPS_ALLOWED: "false"
+      WEBSOCKET_ENABLED: "true"
+      DATABASE_URL: "postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:5432/vaultwarden?sslmode=verify-full&sslrootcert=/data/global-bundle.pem"
+      SMTP_HOST: "email-smtp.${AWS_REGION}.amazonaws.com"
+      SMTP_PORT: "587"
+      SMTP_SECURITY: "starttls"
+      SMTP_USERNAME: "${SMTP_USERNAME}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD}"
+      SMTP_FROM: "vault@${DOMAIN_NAME}"
+      SMTP_FROM_NAME: "SecureVault"
+    volumes:
+      - vw-data:/data
+      - ./global-bundle.pem:/data/global-bundle.pem:ro
+    networks:
+      - vault-net
+    # No host ports published — only reachable via the Cloudflare Tunnel below.
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel run
+    environment:
+      TUNNEL_TOKEN: "${CLOUDFLARE_TOKEN}"
+    depends_on:
+      - vaultwarden
+    networks:
+      - vault-net
+
+networks:
+  vault-net:
+    driver: bridge
+
+volumes:
+  vw-data:
